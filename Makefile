@@ -1,0 +1,65 @@
+GO ?= go
+COVER_MIN ?= 95
+COUNT ?= 10
+FUZZTIME ?= 5s
+MODULES := . integration
+export GOWORK := off
+
+.DEFAULT_GOAL := help
+.PHONY: help fmt fmt-check tidy vet fix test cover fuzz check vuln bench integration
+
+help: ## List targets
+	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+define in_modules
+	@set -e; for module in $(MODULES); do (cd "$$module" && $(1)); done
+endef
+
+fmt: ## Format Go files
+	gofmt -w .
+
+fmt-check: ## Check formatting
+	@test -z "$$(gofmt -l .)"
+
+TIDY = GOWORK=off $(GO) mod tidy -diff
+
+tidy: ## Verify module metadata against the selected dependencies
+	$(call in_modules,$(TIDY))
+
+vet: ## Run static analysis in every module
+	$(call in_modules,$(GO) vet ./...)
+
+fix: ## Fail if go fix would change a file in any module (the CI gate)
+	@status=0; for mod in $$(find . -name go.mod -not -path './.git/*' | sort); do \
+		dir=$$(dirname "$$mod"); out=$$(cd "$$dir" && $(GO) fix -diff ./...); \
+		if [ -n "$$out" ]; then printf '%s\n' "$$out"; status=1; fi; \
+	done; exit $$status
+
+test: ## Run tests
+	$(call in_modules,$(GO) test -count=1 ./...)
+
+# The SQL store is tested in the integration module, which brings the SQLite
+# and PostgreSQL drivers, so coverage of the root package merges both runs.
+cover: ## Verify coverage of the root package with randomized race tests
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -r "$$tmp"' EXIT; \
+	$(GO) test -race -shuffle=on -count=1 -coverpkg=. -coverprofile="$$tmp/root" ./...; \
+	(cd integration && $(GO) test -race -shuffle=on -count=1 -coverpkg=github.com/luminyra/stamp -coverprofile="$$tmp/sql" ./...); \
+	awk 'NR == 1 { print; next } FNR == 1 { next } { k = $$1 " " $$2; if (!(k in c)) o[++n] = k; c[k] += $$3 } \
+		END { for (i = 1; i <= n; i++) print o[i], c[o[i]] }' "$$tmp/root" "$$tmp/sql" > "$$tmp/all"; \
+	$(GO) tool cover -func="$$tmp/all" | awk -v min="$(COVER_MIN)" '/^total:/ { print; exit ($$NF+0 < min) }'
+
+fuzz: ## Fuzz the header parser and the response decoder for FUZZTIME each
+	$(GO) test -run='^$$' -fuzz='^FuzzParseKey$$' -fuzztime=$(FUZZTIME) .
+	$(GO) test -run='^$$' -fuzz='^FuzzDecodeResponse$$' -fuzztime=$(FUZZTIME) .
+
+integration: ## Run the SQL suites against a disposable PostgreSQL 18.7 container
+	./scripts/integration.sh
+
+vuln: ## Scan for reachable vulnerabilities
+	$(call in_modules,govulncheck ./...)
+
+
+check: fmt-check tidy vet fix cover fuzz ## Run the repository checks
+
+bench: ## Benchmark calls and replays on the memory store
+	$(GO) test -run='^$$' -bench=. -benchmem -count=$(COUNT) .
