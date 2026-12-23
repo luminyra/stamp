@@ -1,3 +1,5 @@
+<img align="right" src="https://images.luminyra.dev/luminyra/github/stamp/logo-v6.webp" alt="A red stamp and a single check mark." width="96" height="96">
+
 # stamp
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/luminyra/stamp.svg)](https://pkg.go.dev/github.com/luminyra/stamp)
@@ -12,6 +14,8 @@ stamp gives an API idempotency keys. A client that timed out cannot know whether
 - **Honest about crashes.** For work outside the database, a claim has a lease and an owner token. When a process dies, a retry takes over and is told that the earlier attempt may have done something.
 - **HTTP middleware.** The `Idempotency-Key` header as in the current IETF draft, with its status codes and problem documents, and limits on bodies and stored responses.
 - **Only the standard library.** Records live in PostgreSQL or SQLite through `database/sql`, with the driver you already use, or in memory.
+
+<p align="center"><img src="https://images.luminyra.dev/luminyra/github/stamp/cover.webp" alt="A rubber stamp leaves a single check mark on an order slip beside an ink pad." width="640"></p>
 
 ## Contents
 
@@ -97,6 +101,8 @@ func main() {
 ```
 
 Make one `Stamper` and share it: it is safe for concurrent use.
+
+<a href="https://images.luminyra.dev/luminyra/github/stamp/demo.webp"><img src="https://images.luminyra.dev/luminyra/github/stamp/demo.webp" alt="For acme, key k1 creates order-1 for two teas. A retry replays it and three teas are rejected. The same key creates order-2 for globex." width="960"></a>
 
 ## Common tasks
 
