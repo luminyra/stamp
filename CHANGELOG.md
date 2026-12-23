@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-23
+
+Released as `v0.1.0`.
+
 ### Added
 
 - `Stamper.Do` runs a function once for a `Request`, made of a scope, a key and a fingerprint of the parameters, and replays its typed result. It refuses a concurrent duplicate with `ErrInProgress` and a retry hint, and other parameters under the same key with `ErrMismatch`. Claims have a lease and an owner token, so an abandoned key is taken over and a stale owner cannot overwrite the new result.

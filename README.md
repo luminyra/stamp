@@ -39,10 +39,10 @@ Compared with middleware that caches responses in Redis, stamp can commit the ke
 ## Install
 
 ```sh
-go get github.com/luminyra/stamp@main
+go get github.com/luminyra/stamp
 ```
 
-No version has been released yet, so this installs the latest commit. stamp requires Go 1.27 or later and imports only the standard library.
+stamp requires Go 1.27 or later and imports only the standard library.
 
 ## Getting started
 
